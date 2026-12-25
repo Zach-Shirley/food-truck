@@ -449,6 +449,7 @@ function tick(now: number): void {
 function step(sh: Shift, dt: number): void {
   sh.t += dt;
   const open = sh.t < SHIFT_SECONDS;
+  let arrived = false;
   // Arrivals: a steady random trickle at the planned rate, while the window is open.
   if (open) {
     const rate = customersPerMinute(sh.run, sh.spot, sh.weather) / 60;
@@ -464,9 +465,10 @@ function step(sh: Shift, dt: number): void {
         sh.walked += 1; // the line was too long, they didn't even join
       }
       sh.nextId += 1;
+      arrived = true;
     }
   }
-  let changed = false;
+  let changed = arrived;
   for (const c of [...sh.queue]) {
     c.waited += dt;
     if (c.waited >= c.patience) {
