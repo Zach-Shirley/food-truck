@@ -1,6 +1,7 @@
 import './style.css';
 import { dishSvg, personSvg, randomFace, truckSvg, type Face } from './art';
 import { Sound } from './audio';
+import { pauseOnBlur } from './refocus';
 import { DAYS, PRICING, RECIPES, recipe, SHIFT_SECONDS, spot, SPOTS, UPGRADES, type Pricing, type Spot, type Weather } from './data';
 import {
   appetite, burners, buyUpgrade, cookSeconds, cookState, customersPerMinute, dayGoal, FESTIVAL_GOAL, finalRating, learnRecipe,
@@ -694,5 +695,12 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && shift && !shift.paused) setPaused(true);
 });
+// Clicking into another window pauses too, and the click that comes back can't press anything.
+pauseOnBlur(
+  () => shift !== null,
+  () => {
+    if (shift && !shift.paused) setPaused(true);
+  },
+);
 
 title();
