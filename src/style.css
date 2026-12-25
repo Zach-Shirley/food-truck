@@ -871,3 +871,10 @@ kbd {
     transition: none !important;
   }
 }
+
+/* Phones on their side: a smaller title, so the start button is on screen */
+@media (max-height: 500px) and (orientation: landscape) {
+  .title-screen .hero svg { height: 96px; width: auto; }
+  .title-screen .logo { font-size: 44px; }
+  .title-screen { gap: 6px; }
+}
