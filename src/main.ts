@@ -5,7 +5,7 @@ import { pauseOnBlur } from './refocus';
 import { DAYS, PRICING, RECIPES, recipe, SHIFT_SECONDS, spot, SPOTS, UPGRADES, type Pricing, type Spot, type Weather } from './data';
 import {
   appetite, burners, buyUpgrade, cookSeconds, cookState, customersPerMinute, dayGoal, FESTIVAL_GOAL, finalRating, learnRecipe,
-  menuFit, menuSlots, mulberry32, newRun, patienceSeconds, pickOrder, round2, saleValue, settleDay, toggleMenu, upgradeCost,
+  menuFit, menuSlots, mulberry32, newRun, patienceSeconds, pickOrder, round2, runOver, saleValue, settleDay, toggleMenu, upgradeCost,
   weatherOf, type DayReport, type Rng, type Run,
 } from './sim';
 
@@ -29,7 +29,7 @@ const write = (k: string, v: unknown) => {
 
 function loadRun(): Run | null {
   const r = read<Run | null>(KEY.run, null);
-  if (!r || typeof r !== 'object' || typeof r.day !== 'number' || !Array.isArray(r.menu) || !Array.isArray(r.forecast) || r.day > DAYS) return null;
+  if (!r || typeof r !== 'object' || typeof r.day !== 'number' || !Array.isArray(r.menu) || !Array.isArray(r.forecast) || r.day > DAYS + 1) return null;
   // Fill anything an older or damaged save is missing.
   const fresh = newRun(r.seed ?? 1);
   const run = { ...fresh, ...r, levels: { ...fresh.levels, ...(r.levels ?? {}) } };
@@ -658,7 +658,11 @@ function finale(r: Run): void {
   const best = read<{ cash: number; stars: number; title: string } | null>(KEY.best, null);
   const isBest = !best || r.cash > best.cash;
   if (isBest) write(KEY.best, { cash: r.cash, stars: f.stars, title: f.title });
-  localStorage.removeItem(KEY.run);
+  try {
+    localStorage.removeItem(KEY.run);
+  } catch {
+    /* private mode: nothing was saved */
+  }
   run = null;
   sound.fanfare();
   app.innerHTML = `
@@ -705,4 +709,6 @@ pauseOnBlur(
   },
 );
 
-title();
+// Closed on the last day's receipt: the run is finished, so go straight to its result.
+if (run && runOver(run)) finale(run);
+else title();
