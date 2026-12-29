@@ -713,7 +713,7 @@ function tipFor(rep: DayReport): string {
   if (trouble === 'burnt') return 'Burnt food cost you most. A kitchen helper takes it off the heat, or tap as soon as a burner says Serve!';
   if (trouble === 'walked') return 'The line was too slow. Another burner, turbo gas or an awning would help, or pick a quieter spot.';
   if (trouble === 'quiet') return 'Quiet day. Pick dishes with ▲ for the crowd, or put up a neon sign.';
-  return 'Nice work. Spend some profit in the garage to grow the truck.';
+  return rep.day >= DAYS ? 'Nice work. That was the last day: on to the festival.' : 'Nice work. Spend some profit in the garage to grow the truck.';
 }
 
 /** The week as seven bars against each day's goal, and the one thing to do differently. */
@@ -728,6 +728,7 @@ function weekHtml(r: Run): string {
     trouble === 'burnt' ? 'Next time: hire the kitchen helper on day 1 or 2.'
     : trouble === 'walked' ? 'Next time: buy turbo gas or a burner early, so the line moves.'
     : trouble === 'quiet' ? 'Next time: go where the crowd is and cook what has ▲ on it.'
+    : Object.values(r.levels).some((l) => l > 0) ? 'Next time: try a pricier spot, or learn a new recipe for its crowd.'
     : 'Next time: buy for the truck early, so it pays you back all week.';
   return `<div class="week" aria-label="Profit each day against the goal">${r.history
     .map((d) => `<div class="wday ${d.met ? 'met' : ''}"><small>${money(Math.round(d.profit))}</small><span class="wcol"><i style="height:${Math.max(3, (Math.max(0, d.profit) / top) * 100)}%"></i><u style="bottom:${(d.goal / top) * 100}%"></u></span><small>${weatherOf(d.weather).icon}<br>${d.met ? '★' : d.day}</small></div>`)
