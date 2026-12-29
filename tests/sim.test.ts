@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DAYS, RECIPES, spot, WEATHER } from '../src/data';
 import {
-  appetite, buyUpgrade, cookState, customersPerMinute, dayGoal, finalRating, learnRecipe, menuFit, mulberry32,
-  newRun, pickOrder, READY_WINDOW, saleValue, settleDay, toggleMenu, weatherOf,
+  appetite, buyUpgrade, cookState, customersPerMinute, dayGoal, earned, FESTIVAL_GOAL, finalRating, learnRecipe, mainTrouble, menuFit, missedSales, mulberry32,
+  newRun, pickOrder, READY_WINDOW, saleValue, settleDay, STALL_GOAL, toggleMenu, weatherOf,
 } from '../src/sim';
 
 const sunny = weatherOf('sunny');
@@ -101,7 +101,7 @@ describe('cooking and money', () => {
     run.cash = 1000;
     expect(buyUpgrade(run, 'awning')).toBe(true);
     expect(buyUpgrade(run, 'awning')).toBe(false);
-    expect(run.cash).toBe(940);
+    expect(run.cash).toBe(960);
     expect(toggleMenu(run, 'icepop')).toBe(false); // not known yet
     expect(learnRecipe(run, 'icepop')).toBe(true);
     expect(toggleMenu(run, 'icepop')).toBe(false); // fridge holds three
@@ -116,5 +116,53 @@ describe('cooking and money', () => {
     toggleMenu(run, 'burger');
     expect(toggleMenu(run, 'lemonade')).toBe(false);
     expect(run.menu).toEqual(['lemonade']);
+  });
+});
+
+describe('the festival and the helper', () => {
+  const day = { spot: 'campus', weather: 'sunny' as const, served: 20, walked: 0, burnt: 0, sales: 100, tips: 0, costs: 20 };
+
+  it('spending on the truck never lowers the festival total', () => {
+    const run = newRun(1);
+    settleDay(run, day);
+    expect(earned(run)).toBe(130);
+    buyUpgrade(run, 'burner');
+    expect(run.cash).toBe(70);
+    expect(earned(run)).toBe(130);
+  });
+
+  it('gives a stall first, then the main stage', () => {
+    const run = newRun(1);
+    run.cash = STALL_GOAL - 1;
+    expect(finalRating(run)).toMatchObject({ stall: false, festival: false });
+    run.cash = STALL_GOAL;
+    expect(finalRating(run)).toMatchObject({ stall: true, festival: false, title: 'Festival Stall' });
+    run.cash = FESTIVAL_GOAL;
+    expect(finalRating(run)).toMatchObject({ stall: true, festival: true, title: 'Festival Headliner' });
+  });
+
+  it('a run saved under the old rules keeps its old finish line', () => {
+    const run = newRun(1);
+    run.cash = 350;
+    expect(finalRating(run).festival).toBe(false);
+    delete run.rules;
+    expect(finalRating(run).festival).toBe(true);
+  });
+
+  it('food a helper has taken off the heat never burns', () => {
+    expect(cookState(60, 3)).toBe('burnt');
+    expect(cookState(2, 3, true)).toBe('cooking');
+    expect(cookState(60, 3, true)).toBe('ready');
+  });
+
+  it('names what held a day back', () => {
+    const run = newRun(1);
+    expect(mainTrouble([])).toBe(null);
+    expect(mainTrouble([settleDay(run, day)])).toBe(null);
+    expect(mainTrouble([settleDay(run, { ...day, burnt: 4, walked: 3 })])).toBe('burnt');
+    const slow = settleDay(run, { ...day, walked: 10 });
+    expect(mainTrouble([slow])).toBe('walked');
+    expect(missedSales(slow)).toBe(50);
+    expect(mainTrouble([settleDay(run, { ...day, served: 5 })])).toBe('quiet');
   });
 });

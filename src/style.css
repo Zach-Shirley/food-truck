@@ -878,3 +878,210 @@ kbd {
   .title-screen .logo { font-size: 44px; }
   .title-screen { gap: 6px; }
 }
+
+/* Festival progress: a stall part of the way, the main stage at the end */
+.fest-box {
+  flex: 1;
+  max-width: 560px;
+}
+.fest-box > small em {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--mustard);
+}
+.fest {
+  position: relative;
+  height: 40px;
+  margin: 6px 12px 0 0;
+  text-align: left;
+}
+.fest-track {
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.fest-track i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #7a5fc0, var(--mustard));
+}
+.fest-mark {
+  position: absolute;
+  top: -8px;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+}
+.fest-mark b {
+  font-size: 19px;
+  line-height: 24px;
+  filter: grayscale(1) opacity(0.75);
+}
+.fest-mark.got b {
+  filter: none;
+}
+.fest-mark small {
+  font-size: 11.5px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.fest-mark.got small {
+  color: var(--mustard);
+}
+.fest-mark.end {
+  right: -12px;
+  transform: none;
+  justify-items: end;
+}
+
+/* Garage items */
+.up-pic {
+  font-size: 24px !important;
+  width: 36px;
+  text-align: center;
+  flex: none;
+}
+.item.needed {
+  outline: 2px solid var(--mustard);
+}
+.why {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mustard);
+}
+
+/* What slipped away */
+.lost {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.lost span {
+  flex: 1;
+  background: var(--panel-2);
+  border-radius: 12px;
+  padding: 7px 8px;
+}
+.lost b {
+  display: block;
+  font-size: 18px;
+}
+.lost small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.lost.none {
+  color: #9ee27e;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* The week in seven bars */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.wday small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.wday.met small:last-child {
+  color: var(--mustard);
+}
+.wcol {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 66px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 6px;
+}
+.wcol i {
+  width: 100%;
+  border-radius: 6px;
+  background: #7a6a9c;
+}
+.wday.met .wcol i {
+  background: var(--leaf);
+}
+.wcol u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  margin-bottom: -1px;
+  background: var(--mustard);
+}
+.next-time {
+  font-weight: 700;
+}
+.helper {
+  animation: bob 1.1s ease-in-out infinite alternate;
+}
+
+/* Wide screens: the shop sits beside the plan, so it is seen before the day starts */
+@media (min-width: 900px) {
+  #app:has(.garage) {
+    max-width: 1220px;
+  }
+  .garage {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+  .garage > .bar,
+  .garage > .goal-panel {
+    grid-column: 1 / -1;
+  }
+  .garage > .panel:not(.shop-panel):not(.goal-panel) {
+    grid-column: 1;
+  }
+  .shop-panel {
+    grid-column: 2;
+    grid-row: 3 / span 3;
+  }
+  .go-bar {
+    width: min(1220px, 100%);
+  }
+}
+.goal-panel {
+  gap: 18px;
+}
+.day-pill,
+.cash,
+.goal-panel b {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .garage .bar {
+    gap: 6px;
+  }
+  .garage .day-pill,
+  .garage .cash,
+  .garage .stars {
+    padding: 8px 9px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+
+/* Phones on their side: the burners sit beside the street, so the whole shift fits */
+@media (max-height: 500px) and (orientation: landscape) {
+  .shift { display: grid; grid-template-columns: minmax(0, 1fr) 224px; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; gap: 6px 8px; padding-top: 6px; padding-bottom: 6px; }
+  .shift > .bar, .shift > .goal-line { grid-column: 1 / -1; }
+  .street { min-height: 0; }
+  .shift .truck { width: 34%; bottom: 47%; }
+  .shift .cust { max-width: 66px; }
+  .shift .burners { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
+  .shift .burner { min-height: 0; padding: 3px; gap: 2px; }
+  .shift .burner .dish-slot { height: 34px; }
+}

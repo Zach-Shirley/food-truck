@@ -1,6 +1,6 @@
 # Food Truck
 
-An original business sim for the browser. You have seven days and one small truck. Each morning you check the forecast, pick where to park and plan the menu. Then the window opens and the line starts forming: cook fast, serve before the food burns, and spend the profit on a better truck. Finish day 7 with $350 in the tin to headline the Street Food Festival.
+An original business sim for the browser. You have seven days and one small truck. Each morning you check the forecast, pick where to park and plan the menu. Then the window opens and the line starts forming: cook fast, serve before the food burns, and spend the profit on a better truck. Earn $250 in the week for a stall at the Street Food Festival, or $600 for the main stage. Money spent on the truck still counts.
 
 **Status: Playable v1.** One complete run on desktop and phone (375×812 touch): planning, cooking, daily goals, upgrades, new recipes, saves and a final rating. It has been played by scripted headless browser runs only, not yet by a person.
 
@@ -12,9 +12,9 @@ Play: https://zach-shirley.github.io/food-truck/
 2. **Set prices.** Cheap brings more people for less money; Premium does the opposite.
 3. **Cook.** Customers queue up with their order above their heads. Tap one to put their dish on a free burner. When the burner glows **Serve!**, tap it to hand the food over. Leave it too long and it burns; tap to scrape it off and cook again.
 4. **Keep the line moving.** Each customer has a patience bar. Quick service earns a tip; slow service earns nothing, and an empty bar means they walk off. When the line is six deep, newcomers don't even join.
-5. **Grow.** After each day, spend profit in the garage: extra burners, turbo gas, a striped awning (more patience), a neon sign (more customers), a bigger fridge (more dishes on the menu) and five recipes to learn.
+5. **Grow.** After each day, spend profit in the garage: extra burners, turbo gas, a striped awning (more patience), a neon sign (more customers), a bigger fridge (more dishes on the menu), a kitchen helper (nothing burns, then finished food is handed over for you) and five recipes to learn. Upgrades that answer yesterday's trouble are marked.
 
-Every day has a profit goal (fuel, parking and ingredients come out first). Meeting it earns a star. The final rating looks at your stars and whether you reached the festival goal.
+Every day has a profit goal (fuel, parking and ingredients come out first). Meeting it earns a star. The final rating looks at your stars and what the week earned, and shows each day against its goal and what slipped away.
 
 Keys on desktop: `1`–`6` start cooking for a customer, `Q` `W` `E` `R` tap burners, `P` or `Esc` pauses, `M` mutes. The game also pauses itself when you switch tabs.
 

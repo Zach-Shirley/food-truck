@@ -17,7 +17,7 @@ export function dishSvg(id: string): string {
   return `<svg viewBox="0 0 48 44" aria-hidden="true">${body[id] ?? ''}</svg>`;
 }
 
-export function truckSvg(levels: { awning: number; sign: number; burner: number }): string {
+export function truckSvg(levels: { awning: number; sign: number; burner: number; helper?: number }): string {
   const awning = levels.awning
     ? `<path d="M30 46h150l-10 18H40z" fill="#fff"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M${30 + i * 30} 46h15l-2 18h-11z" fill="#e4513b"/>`).join('')}<path d="M30 46h150" stroke="${INK}" stroke-width="3"/>`
     : '';
@@ -25,12 +25,16 @@ export function truckSvg(levels: { awning: number; sign: number; burner: number 
     ? `<rect x="66" y="10" width="78" height="22" rx="6" fill="${INK}"/><text x="105" y="26" text-anchor="middle" font-family="var(--display)" font-size="14" fill="#ff7ab8" class="neon-text">OPEN${levels.sign > 1 ? ' ★' : ''}</text>`
     : `<rect x="72" y="14" width="66" height="16" rx="4" fill="#f3d046" stroke="${INK}" stroke-width="2.5"/><text x="105" y="26" text-anchor="middle" font-family="var(--display)" font-size="11" fill="${INK}">OPEN</text>`;
   const steam = Array.from({ length: 2 + levels.burner }, (_, i) => `<path class="steam s${i}" d="M${46 + i * 18} 30c-4-6 4-8 0-14" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>`).join('');
+  const helper = levels.helper
+    ? `<g class="helper"><path d="M120 90c0-13 8-18 17-18s17 5 17 18z" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="137" cy="68" r="9.5" fill="#c98b62" stroke="${INK}" stroke-width="3"/><path d="M127 63c-5-9 5-12 10-10 5-2 15 1 10 10z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="134" cy="69" r="1.5" fill="${INK}"/><circle cx="140.5" cy="69" r="1.5" fill="${INK}"/>${levels.helper > 1 ? `<path d="M120 82l-12-5" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><ellipse cx="102" cy="76" rx="10" ry="3" fill="#f3d046" stroke="${INK}" stroke-width="2.5"/>` : ''}</g>`
+    : '';
   return `<svg viewBox="0 0 260 150" aria-hidden="true">
     ${steam}
     <rect x="18" y="34" width="176" height="86" rx="14" fill="#3fb3a5" stroke="${INK}" stroke-width="4"/>
     <path d="M194 56h30l18 30v34h-48z" fill="#2f9486" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
     <path d="M202 62h20l12 22h-32z" fill="#bfe8f2" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
     <rect x="36" y="52" width="140" height="40" rx="6" fill="#ffe9c4" stroke="${INK}" stroke-width="3.5"/>
+    ${helper}
     <rect x="36" y="88" width="140" height="8" rx="3" fill="#c98a4e" stroke="${INK}" stroke-width="3"/>
     ${sign}
     ${awning}

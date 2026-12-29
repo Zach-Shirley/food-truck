@@ -20,11 +20,11 @@ export const RECIPES: Recipe[] = [
   { id: 'taco', name: 'Street Taco', cost: 1, price: 4, cook: 3, tags: ['quick', 'spicy'], learn: 0 },
   { id: 'burger', name: 'Smash Burger', cost: 1.5, price: 6, cook: 5, tags: ['hearty'], learn: 0 },
   { id: 'lemonade', name: 'Fizzy Lemonade', cost: 0.5, price: 3, cook: 1.5, tags: ['cold', 'quick'], learn: 0 },
-  { id: 'icepop', name: 'Berry Ice Pop', cost: 0.6, price: 3.5, cook: 1.5, tags: ['cold', 'sweet'], learn: 40 },
-  { id: 'cocoa', name: 'Hot Cocoa', cost: 0.5, price: 3.5, cook: 2, tags: ['hot', 'sweet'], learn: 40 },
-  { id: 'fries', name: 'Chili Fries', cost: 1, price: 5, cook: 4, tags: ['spicy', 'hearty'], learn: 70 },
-  { id: 'dumplings', name: 'Pan Dumplings', cost: 1.2, price: 6, cook: 4, tags: ['hot', 'quick'], learn: 80 },
-  { id: 'noodles', name: 'Fire Noodles', cost: 1.5, price: 7.5, cook: 6, tags: ['hot', 'spicy', 'hearty'], learn: 110 },
+  { id: 'icepop', name: 'Berry Ice Pop', cost: 0.6, price: 3.5, cook: 1.5, tags: ['cold', 'sweet'], learn: 25 },
+  { id: 'cocoa', name: 'Hot Cocoa', cost: 0.5, price: 3.5, cook: 2, tags: ['hot', 'sweet'], learn: 25 },
+  { id: 'fries', name: 'Chili Fries', cost: 1, price: 5, cook: 4, tags: ['spicy', 'hearty'], learn: 45 },
+  { id: 'dumplings', name: 'Pan Dumplings', cost: 1.2, price: 6, cook: 4, tags: ['hot', 'quick'], learn: 50 },
+  { id: 'noodles', name: 'Fire Noodles', cost: 1.5, price: 7.5, cook: 6, tags: ['hot', 'spicy', 'hearty'], learn: 70 },
 ];
 
 export const recipe = (id: string): Recipe => {
@@ -80,18 +80,19 @@ export const WEATHER: Weather[] = [
 ];
 
 export interface Upgrade {
-  id: 'burner' | 'turbo' | 'awning' | 'sign' | 'fridge';
+  id: 'burner' | 'turbo' | 'awning' | 'sign' | 'fridge' | 'helper';
   name: string;
   desc: string[];
   costs: number[];
 }
 
 export const UPGRADES: Upgrade[] = [
-  { id: 'burner', name: 'Extra burner', desc: ['A third burner.', 'A fourth burner.'], costs: [90, 180] },
-  { id: 'turbo', name: 'Turbo gas', desc: ['Everything cooks 15% faster.', 'Everything cooks 30% faster.'], costs: [70, 150] },
-  { id: 'awning', name: 'Striped awning', desc: ['Customers wait 30% longer.'], costs: [60] },
-  { id: 'sign', name: 'Neon sign', desc: ['20% more customers.', '40% more customers.'], costs: [80, 170] },
-  { id: 'fridge', name: 'Bigger fridge', desc: ['A fourth dish on the menu.', 'A fifth dish on the menu.'], costs: [100, 200] },
+  { id: 'burner', name: 'Extra burner', desc: ['A third burner.', 'A fourth burner.'], costs: [60, 130] },
+  { id: 'turbo', name: 'Turbo gas', desc: ['Everything cooks 20% faster.', 'Everything cooks 40% faster.'], costs: [50, 110] },
+  { id: 'awning', name: 'Striped awning', desc: ['Customers wait 30% longer.'], costs: [40] },
+  { id: 'sign', name: 'Neon sign', desc: ['25% more customers.', '50% more customers.'], costs: [60, 130] },
+  { id: 'fridge', name: 'Bigger fridge', desc: ['A fourth dish on the menu.', 'A fifth dish on the menu.'], costs: [60, 120] },
+  { id: 'helper', name: 'Kitchen helper', desc: ['Takes food off the heat in time, so nothing burns.', 'Hands finished food over for you, too.'], costs: [35, 110] },
 ];
 
 export type Pricing = 'cheap' | 'fair' | 'premium';

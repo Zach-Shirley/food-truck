@@ -2,10 +2,10 @@ import './style.css';
 import { dishSvg, personSvg, randomFace, truckSvg, type Face } from './art';
 import { Sound } from './audio';
 import { pauseOnBlur } from './refocus';
-import { DAYS, PRICING, RECIPES, recipe, SHIFT_SECONDS, spot, SPOTS, UPGRADES, type Pricing, type Spot, type Weather } from './data';
+import { DAYS, PRICING, RECIPES, recipe, SHIFT_SECONDS, spot, SPOTS, UPGRADES, type Pricing, type Spot, type Upgrade, type Weather } from './data';
 import {
-  appetite, burners, buyUpgrade, cookSeconds, cookState, customersPerMinute, dayGoal, FESTIVAL_GOAL, finalRating, learnRecipe,
-  menuFit, menuSlots, mulberry32, newRun, patienceSeconds, pickOrder, round2, runOver, saleValue, settleDay, toggleMenu, upgradeCost,
+  appetite, burners, buyUpgrade, cookSeconds, cookState, customersPerMinute, dayGoal, earned, FESTIVAL_GOAL, finalRating, HELPER_SERVES_AFTER, learnRecipe, mainTrouble, missedSales,
+  menuFit, menuSlots, mulberry32, newRun, patienceSeconds, pickOrder, round2, runOver, saleValue, settleDay, STALL_GOAL, toggleMenu, upgradeCost,
   weatherOf, type DayReport, type Rng, type Run,
 } from './sim';
 
@@ -71,10 +71,29 @@ document.addEventListener('click', (e) => {
   if (t.closest('.mute')) toggleMute();
 });
 
+/** `earned` is missing from bests set before the festival counted earnings. */
+interface Best {
+  cash: number;
+  stars: number;
+  title: string;
+  earned?: number;
+}
+
+/** Progress to the festival: a stall first, then the main stage. */
+function festivalBar(total: number): string {
+  const pct = (n: number) => Math.max(0, Math.min(100, (n / FESTIVAL_GOAL) * 100));
+  return `<div class="fest" role="img" aria-label="Earned ${money(total)}. A stall at the festival takes ${money(STALL_GOAL)}, the main stage ${money(FESTIVAL_GOAL)}.">
+    <div class="fest-track"><i style="width:${pct(total)}%"></i></div>
+    <span class="fest-mark ${total >= STALL_GOAL ? 'got' : ''}" style="left:${pct(STALL_GOAL)}%"><b>🎪</b><small>Stall ${money(STALL_GOAL)}</small></span>
+    <span class="fest-mark end ${total >= FESTIVAL_GOAL ? 'got' : ''}"><b>🌟</b><small>Main stage ${money(FESTIVAL_GOAL)}</small></span>
+  </div>`;
+}
+
 // ---------- Title ----------
 function title(): void {
   stopShift();
-  const best = read<{ cash: number; stars: number; title: string } | null>(KEY.best, null);
+  const best = read<Best | null>(KEY.best, null);
+  window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="screen title-screen">
       <div class="top-right">${muteButton()}</div>
@@ -86,7 +105,7 @@ function title(): void {
         <button class="btn ${run ? 'ghost' : 'primary big'}" data-go="new" type="button">${run ? 'New run' : 'Start a run'}</button>
         <button class="btn ghost" data-go="how" type="button">How to play</button>
       </div>
-      ${best ? `<p class="best">Best run: <b>${money(best.cash)}</b> · ${'★'.repeat(best.stars)}${'☆'.repeat(DAYS - best.stars)} · ${esc(best.title)}</p>` : ''}
+      ${best ? `<p class="best">Best run: <b>${money(best.earned ?? best.cash)}</b> · ${'★'.repeat(best.stars)}${'☆'.repeat(DAYS - best.stars)} · ${esc(best.title)}</p>` : ''}
     </section>`;
   app.querySelector('[data-go="continue"]')?.addEventListener('click', () => garage());
   app.querySelector('[data-go="new"]')!.addEventListener('click', () => {
@@ -100,6 +119,7 @@ function title(): void {
 }
 
 function howTo(back: () => void): void {
+  window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="screen card-screen">
       <div class="card">
@@ -109,7 +129,7 @@ function howTo(back: () => void): void {
           <li><b>Cook fast.</b> Tap a customer to put their order on a free burner. When the dish glows, tap the burner to hand it over before it burns.</li>
           <li><b>Don't keep them waiting.</b> Quick service earns tips. Wait too long and they walk off.</li>
           <li><b>Grow the truck.</b> Spend profit on burners, faster gas, an awning, a neon sign, a bigger fridge and new recipes.</li>
-          <li><b>Hit the goals.</b> Each day's profit goal earns a star. Finish day ${DAYS} with ${money(FESTIVAL_GOAL)} to headline the festival.</li>
+          <li><b>Hit the goals.</b> Each day's profit goal earns a star. Earn ${money(STALL_GOAL)} in the week for a stall at the festival, or ${money(FESTIVAL_GOAL)} for the main stage. Money you spend on the truck still counts.</li>
         </ol>
         <p class="keys">Keys: <kbd>1</kbd>–<kbd>6</kbd> customers · <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> burners · <kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>M</kbd> mute</p>
         <button class="btn primary" data-go="back" type="button">Got it</button>
@@ -123,6 +143,19 @@ function arrows(v: number): string {
   return v >= 2.2 ? '<i class="fit hi">▲▲</i>' : v >= 1.3 ? '<i class="fit hi">▲</i>' : v <= 0.55 ? '<i class="fit lo">▼</i>' : '';
 }
 
+const UP_PIC: Record<Upgrade['id'], string> = { burner: '🍳', turbo: '🔥', awning: '⛱️', sign: '💡', fridge: '🧊', helper: '🧑‍🍳' };
+
+/** A short note on the upgrades that answer yesterday's trouble. Several fit each one, so it stays a choice. */
+function needed(r: Run, id: Upgrade['id']): string {
+  const y = r.history[r.history.length - 1];
+  if (!y) return '';
+  const trouble = mainTrouble([y]);
+  if (trouble === 'burnt' && id === 'helper') return `${y.burnt} burnt yesterday`;
+  if (trouble === 'walked' && (id === 'burner' || id === 'turbo' || id === 'awning' || (id === 'helper' && r.levels.helper === 1))) return `${y.walked} walked off yesterday`;
+  if (trouble === 'quiet' && (id === 'sign' || id === 'fridge')) return `Only ${y.served} served yesterday`;
+  return '';
+}
+
 function garage(): void {
   if (!run) return title();
   const r = run;
@@ -131,6 +164,7 @@ function garage(): void {
   const s = spot(plan.spot);
   const cpm = customersPerMinute(r, s, weather);
   const fit = menuFit(r.menu, s, weather);
+  window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="screen garage">
       <header class="bar">
@@ -143,7 +177,7 @@ function garage(): void {
 
       <div class="panel goal-panel">
         <div><small>Today's goal</small><b>${money(dayGoal(r.day))} profit</b></div>
-        <div><small>Festival</small><b>${money(FESTIVAL_GOAL)} by day ${DAYS}</b></div>
+        <div class="fest-box"><small>Festival · earned so far <em>${money(earned(r))}</em></small>${festivalBar(earned(r))}</div>
       </div>
 
       <div class="panel">
@@ -178,13 +212,13 @@ function garage(): void {
           .join('')}</div>
       </div>
 
-      <div class="panel">
-        <h3>Garage</h3>
+      <div class="panel shop-panel">
+        <h3>Garage <small>spending here never lowers your festival total</small></h3>
         <div class="shop">
           ${UPGRADES.map((u) => {
             const cost = upgradeCost(r, u.id);
             const lv = r.levels[u.id];
-            return `<div class="item"><div><b>${esc(u.name)}</b>${u.costs.length > 1 ? ` <small>${lv}/${u.costs.length}</small>` : ''}<span>${cost === null ? 'Maxed out.' : esc(u.desc[lv])}</span></div>
+            return `<div class="item ${needed(r, u.id) ? 'needed' : ''}"><span class="up-pic">${UP_PIC[u.id]}</span><div><b>${esc(u.name)}</b>${u.costs.length > 1 ? ` <small>${lv}/${u.costs.length}</small>` : ''}<span>${cost === null ? 'Maxed out.' : esc(u.desc[lv])}</span>${cost !== null && needed(r, u.id) ? `<em class="why">${needed(r, u.id)}</em>` : ''}</div>
               <button class="btn small" data-up="${u.id}" type="button" ${cost === null || r.cash < cost ? 'disabled' : ''}>${cost === null ? '✓' : money(cost)}</button></div>`;
           }).join('')}
           ${RECIPES.filter((d) => !r.known.includes(d.id))
@@ -202,9 +236,9 @@ function garage(): void {
 
   const redraw = () => {
     write(KEY.run, r);
-    const y = app.querySelector('.garage')!.scrollTop;
+    const y = window.scrollY;
     garage();
-    app.querySelector('.garage')!.scrollTop = y;
+    window.scrollTo(0, y);
   };
   app.querySelectorAll<HTMLButtonElement>('[data-spot]').forEach((b) => b.addEventListener('click', () => { plan.spot = b.dataset.spot!; sound.tap(); redraw(); }));
   app.querySelectorAll<HTMLButtonElement>('[data-dish]').forEach((b) =>
@@ -291,6 +325,7 @@ function startShift(r: Run, s: Spot, w: Weather): void {
     tutorial: read(KEY.tutorial, false) ? 3 : 0,
   };
   sound.unlock();
+  window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="screen shift weather-${w.id}">
       <header class="bar">
@@ -378,7 +413,8 @@ function tapBurner(i: number): void {
   if (!sh || sh.paused) return;
   const b = sh.burners[i];
   if (!b?.dish) return;
-  const state = cookState(b.elapsed, b.cook);
+  const kept = sh.run.levels.helper > 0;
+  const state = cookState(b.elapsed, b.cook, kept);
   if (state === 'cooking') {
     sound.nope();
     return;
@@ -393,14 +429,25 @@ function tapBurner(i: number): void {
     renderQueue();
     return;
   }
-  // Ready: hand it to whoever ordered it, or to the next person waiting for the same dish.
-  let c = sh.queue.find((x) => x.id === b.for);
-  if (!c) c = sh.queue.find((x) => !x.cooking && x.dish === b.dish);
-  if (!c) {
+  if (serve(sh, i)) return;
+  if (kept) {
+    // It would never burn, so clear it by hand or it blocks the burner all day.
+    sh.burners[i] = { dish: null, for: null, elapsed: 0, cook: 0, announced: false };
+    sound.tap();
+    flash('Nobody wanted it, so your helper ate it.');
+    renderBurners();
+  } else {
     sound.nope();
     flash('Nobody in line wants that one right now.');
-    return;
   }
+}
+
+/** Hand finished food to whoever ordered it, or to the next person waiting for the same dish. */
+function serve(sh: Shift, i: number): boolean {
+  const b = sh.burners[i];
+  if (!b?.dish) return false;
+  const c = sh.queue.find((x) => x.id === b.for) ?? sh.queue.find((x) => !x.cooking && x.dish === b.dish);
+  if (!c) return false;
   const left = 1 - c.waited / c.patience;
   const sale = saleValue(b.dish, sh.spot, sh.run.pricing, left);
   sh.sales = round2(sh.sales + sale.price);
@@ -409,14 +456,15 @@ function tapBurner(i: number): void {
   sh.queue = sh.queue.filter((x) => x !== c);
   sh.burners[i] = { dish: null, for: null, elapsed: 0, cook: 0, announced: false };
   sound.cash();
+  renderBurners();
   pop(`+${money(sale.price + sale.tip)}${sale.tip ? ' tip!' : ''}`, i);
   if (sh.tutorial === 2) {
     sh.tutorial = 3;
     write(KEY.tutorial, true);
     hint(null);
   }
-  renderBurners();
   renderQueue();
+  return true;
 }
 
 function pop(text: string, burner: number): void {
@@ -478,11 +526,13 @@ function step(sh: Shift, dt: number): void {
       changed = true;
     }
   }
-  sh.burners.forEach((b) => {
+  const kept = sh.run.levels.helper > 0;
+  sh.burners.forEach((b, i) => {
     if (!b.dish) return;
-    const before = cookState(b.elapsed, b.cook);
+    const before = cookState(b.elapsed, b.cook, kept);
     b.elapsed += dt;
-    const after = cookState(b.elapsed, b.cook);
+    const after = cookState(b.elapsed, b.cook, kept);
+    if (sh.run.levels.helper > 1 && b.elapsed > b.cook + HELPER_SERVES_AFTER && serve(sh, i)) return;
     if (before !== after) {
       changed = true;
       if (after === 'ready') {
@@ -593,9 +643,10 @@ function renderBurners(): void {
 function renderBurnerProgress(): void {
   const sh = shift;
   if (!sh) return;
+  const kept = sh.run.levels.helper > 0;
   document.querySelectorAll<HTMLElement>('#burners [data-burner]').forEach((el) => {
     const b = sh.burners[Number(el.dataset.burner)];
-    const state = b.dish ? cookState(b.elapsed, b.cook) : 'empty';
+    const state = b.dish ? cookState(b.elapsed, b.cook, kept) : 'empty';
     if (el.dataset.state !== state) {
       el.dataset.state = state;
       el.querySelector('.dish-slot')!.innerHTML = b.dish ? dishSvg(b.dish) : '';
@@ -604,7 +655,7 @@ function renderBurnerProgress(): void {
     }
     const fill = el.querySelector<HTMLElement>('.ring i')!;
     if (state === 'cooking') fill.style.transform = `scaleX(${b.elapsed / b.cook})`;
-    else if (state === 'ready') fill.style.transform = `scaleX(${1 - (b.elapsed - b.cook) / 3.2})`;
+    else if (state === 'ready') fill.style.transform = kept ? 'scaleX(1)' : `scaleX(${1 - (b.elapsed - b.cook) / 3.2})`;
     else fill.style.transform = 'scaleX(0)';
   });
 }
@@ -623,6 +674,7 @@ function endShift(sh: Shift): void {
 
 function dayReport(r: Run, rep: DayReport): void {
   const over = r.day > DAYS;
+  window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="screen card-screen">
       <div class="card receipt-card">
@@ -639,6 +691,7 @@ function dayReport(r: Run, rep: DayReport): void {
           <li><span>Goal</span><b>${money(rep.goal)} ${rep.met ? '✓' : '✗'}</b></li>
           <li class="total"><span>Cash in the tin</span><b>${money(r.cash)}</b></li>
         </ul>
+        ${lostHtml(rep.walked, missedSales(rep), rep.burnt)}
         <p class="tip">${tipFor(rep)}</p>
         <button class="btn primary big" data-go="next" type="button">${over ? 'See the festival list' : `Plan day ${r.day}`}</button>
       </div>
@@ -646,18 +699,49 @@ function dayReport(r: Run, rep: DayReport): void {
   app.querySelector('[data-go="next"]')!.addEventListener('click', () => (over ? finale(r) : garage()));
 }
 
+/** What slipped away, in pictures. */
+function lostHtml(walked: number, missed: number, burnt: number): string {
+  if (!walked && !burnt) return '<div class="lost none">Nobody walked off and nothing burnt.</div>';
+  return `<div class="lost">
+    ${walked ? `<span><b>🚶 ${walked}</b><small>walked off, about ${money(missed)} missed</small></span>` : ''}
+    ${burnt ? `<span><b>♨️ ${burnt}</b><small>burnt</small></span>` : ''}
+  </div>`;
+}
+
 function tipFor(rep: DayReport): string {
-  if (rep.walked > rep.served) return 'Lots of people walked off. More burners, faster gas or an awning would help, or try a quieter spot.';
-  if (rep.burnt > 1) return 'Watch the glow: tap a burner as soon as it says Serve! before the food burns.';
-  if (rep.served < 8) return 'Quiet day. Check the forecast and match the menu to what the crowd craves (look for ▲).';
+  const trouble = mainTrouble([rep]);
+  if (trouble === 'burnt') return 'Burnt food cost you most. A kitchen helper takes it off the heat, or tap as soon as a burner says Serve!';
+  if (trouble === 'walked') return 'The line was too slow. Another burner, turbo gas or an awning would help, or pick a quieter spot.';
+  if (trouble === 'quiet') return 'Quiet day. Pick dishes with ▲ for the crowd, or put up a neon sign.';
   return 'Nice work. Spend some profit in the garage to grow the truck.';
+}
+
+/** The week as seven bars against each day's goal, and the one thing to do differently. */
+function weekHtml(r: Run): string {
+  if (!r.history.length) return '';
+  const top = Math.max(...r.history.map((d) => Math.max(d.profit, d.goal)), 1);
+  const walked = r.history.reduce((n, d) => n + d.walked, 0);
+  const burnt = r.history.reduce((n, d) => n + d.burnt, 0);
+  const missed = r.history.reduce((n, d) => n + missedSales(d), 0);
+  const trouble = mainTrouble(r.history);
+  const next =
+    trouble === 'burnt' ? 'Next time: hire the kitchen helper on day 1 or 2.'
+    : trouble === 'walked' ? 'Next time: buy turbo gas or a burner early, so the line moves.'
+    : trouble === 'quiet' ? 'Next time: go where the crowd is and cook what has ▲ on it.'
+    : 'Next time: buy for the truck early, so it pays you back all week.';
+  return `<div class="week" aria-label="Profit each day against the goal">${r.history
+    .map((d) => `<div class="wday ${d.met ? 'met' : ''}"><small>${money(Math.round(d.profit))}</small><span class="wcol"><i style="height:${Math.max(3, (Math.max(0, d.profit) / top) * 100)}%"></i><u style="bottom:${(d.goal / top) * 100}%"></u></span><small>${weatherOf(d.weather).icon}<br>${d.met ? '★' : d.day}</small></div>`)
+    .join('')}</div>
+    ${lostHtml(walked, missed, burnt)}
+    <p class="next-time">${next}</p>`;
 }
 
 function finale(r: Run): void {
   const f = finalRating(r);
-  const best = read<{ cash: number; stars: number; title: string } | null>(KEY.best, null);
-  const isBest = !best || r.cash > best.cash;
-  if (isBest) write(KEY.best, { cash: r.cash, stars: f.stars, title: f.title });
+  const total = earned(r);
+  const best = read<Best | null>(KEY.best, null);
+  const isBest = !best || total > (best.earned ?? best.cash);
+  if (isBest) write(KEY.best, { cash: r.cash, stars: f.stars, title: f.title, earned: total });
   try {
     localStorage.removeItem(KEY.run);
   } catch {
@@ -665,14 +749,17 @@ function finale(r: Run): void {
   }
   run = null;
   sound.fanfare();
+  window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="screen card-screen">
       <div class="card">
         <p class="eyebrow">The Street Food Festival</p>
         <h2>${esc(f.title)}</h2>
-        <div class="hero small">${truckSvg({ awning: r.levels.awning, sign: Math.max(1, r.levels.sign), burner: r.levels.burner })}</div>
+        <div class="hero small">${truckSvg({ awning: r.levels.awning, sign: Math.max(1, r.levels.sign), burner: r.levels.burner, helper: r.levels.helper })}</div>
         <p class="big-stars">${'★'.repeat(f.stars)}${'☆'.repeat(DAYS - f.stars)}</p>
-        <p>${f.festival ? `You finished with <b>${money(r.cash)}</b>. The festival wants your truck front and centre!` : `You finished with <b>${money(r.cash)}</b>. The festival needed ${money(FESTIVAL_GOAL)}. Next year!`}</p>
+        <p>You earned <b>${money(total)}</b>. ${f.festival ? 'The festival wants your truck on the main stage!' : f.stall ? `You get a stall at the festival! ${money(round2(FESTIVAL_GOAL - total))} more and it's the main stage.` : `${money(round2(STALL_GOAL - total))} more would have won you a stall.`}</p>
+        ${festivalBar(total)}
+        ${weekHtml(r)}
         ${isBest ? '<p class="best">New best run!</p>' : ''}
         <button class="btn primary big" data-go="again" type="button">Roll out again</button>
         <button class="btn ghost" data-go="title" type="button">Title</button>

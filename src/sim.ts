@@ -29,6 +29,8 @@ export interface Run {
   /** Days whose goal was met. */
   stars: number;
   history: DayReport[];
+  /** 2 = the festival counts everything earned. Runs saved before that keep their old finish line too. */
+  rules?: number;
 }
 
 export interface DayReport {
@@ -59,11 +61,12 @@ export function newRun(seed: number): Run {
     cash: START_CASH,
     known: RECIPES.filter((r) => r.learn === 0).map((r) => r.id),
     menu: ['taco', 'burger', 'lemonade'],
-    levels: { burner: 0, turbo: 0, awning: 0, sign: 0, fridge: 0 },
+    levels: { burner: 0, turbo: 0, awning: 0, sign: 0, fridge: 0, helper: 0 },
     pricing: 'fair',
     forecast,
     stars: 0,
     history: [],
+    rules: 2,
   };
 }
 
@@ -71,17 +74,28 @@ export const weatherOf = (id: Weather['id']): Weather => WEATHER.find((w) => w.i
 
 /** Profit needed to earn the day's star. */
 export function dayGoal(day: number): number {
-  return 35 + 12 * (day - 1);
+  return 20 + 15 * (day - 1);
 }
 
-/** Cash needed at the end of the last day for the festival invite. */
-export const FESTIVAL_GOAL = 350;
+/** What the week has to earn to headline the festival, and to get a smaller stall there. */
+export const FESTIVAL_GOAL = 600;
+export const STALL_GOAL = 250;
+/** Runs started before the festival counted earnings needed this much cash in the tin. */
+const OLD_CASH_GOAL = 350;
+
+/**
+ * Money made so far: the starting float plus every day's profit. Buying things for the truck
+ * doesn't lower it, so investing never costs you the festival.
+ */
+export function earned(run: Run): number {
+  return Math.max(run.cash, round2(START_CASH + run.history.reduce((sum, h) => sum + h.profit, 0)));
+}
 
 export const burners = (l: Levels) => 2 + l.burner;
 export const menuSlots = (l: Levels) => 3 + l.fridge;
-export const cookFactor = (l: Levels) => 1 - 0.15 * l.turbo;
+export const cookFactor = (l: Levels) => 1 - 0.2 * l.turbo;
 export const patienceFactor = (l: Levels) => 1 + 0.3 * l.awning;
-export const crowdFactor = (l: Levels) => 1 + 0.2 * l.sign;
+export const crowdFactor = (l: Levels) => 1 + 0.25 * l.sign;
 
 /** How much a crowd at this spot, in this weather, wants a dish (about 0.4 to 3). */
 export function appetite(r: Recipe, s: Spot, w: Weather): number {
@@ -137,10 +151,14 @@ export function cookSeconds(id: string, l: Levels): number {
 /** After the food is ready there is a window to plate it before it burns. */
 export const READY_WINDOW = 3.2;
 
+/** A second-level helper hands food over this many seconds after it is done. */
+export const HELPER_SERVES_AFTER = 1.2;
+
 export type CookState = 'cooking' | 'ready' | 'burnt';
-export function cookState(elapsed: number, cook: number): CookState {
+/** With a helper (`kept`), finished food is taken off the heat and stays good. */
+export function cookState(elapsed: number, cook: number, kept = false): CookState {
   if (elapsed < cook) return 'cooking';
-  if (elapsed < cook + READY_WINDOW) return 'ready';
+  if (kept || elapsed < cook + READY_WINDOW) return 'ready';
   return 'burnt';
 }
 
@@ -207,9 +225,33 @@ export function settleDay(run: Run, r: Omit<DayReport, 'profit' | 'goal' | 'met'
 export const runOver = (run: Run) => run.day > DAYS;
 
 /** Final rating: stars for daily goals plus the festival invite. */
-export function finalRating(run: Run): { festival: boolean; stars: number; title: string } {
-  const festival = run.cash >= FESTIVAL_GOAL;
+export function finalRating(run: Run): { festival: boolean; stall: boolean; stars: number; title: string } {
+  const total = earned(run);
+  const festival = total >= FESTIVAL_GOAL || (!run.rules && run.cash >= OLD_CASH_GOAL);
+  const stall = festival || total >= STALL_GOAL;
   const stars = run.stars;
-  const title = festival && stars === DAYS ? 'Legend of the Streets' : festival ? 'Festival Headliner' : stars >= 4 ? 'Local Favourite' : 'Still Rolling';
-  return { festival, stars, title };
+  const title = festival && stars === DAYS ? 'Legend of the Streets' : festival ? 'Festival Headliner' : stall ? 'Festival Stall' : stars >= 4 ? 'Local Favourite' : 'Still Rolling';
+  return { festival, stall, stars, title };
+}
+
+/** Roughly what the people who gave up would have spent, going by what the others paid that day. */
+export function missedSales(r: DayReport): number {
+  if (!r.walked) return 0;
+  const each = r.served ? r.sales / r.served : 4;
+  return Math.round(r.walked * each);
+}
+
+export type Trouble = 'walked' | 'burnt' | 'quiet';
+/** What held a day (or a whole week, added up) back the most, or null if nothing stands out. */
+export function mainTrouble(days: DayReport[]): Trouble | null {
+  if (!days.length) return null;
+  const sum = (k: 'served' | 'walked' | 'burnt') => days.reduce((n, d) => n + d[k], 0);
+  const served = sum('served');
+  const walked = sum('walked');
+  const burnt = sum('burnt');
+  // A burnt dish blocks a burner twice over, so it counts for more than one lost customer.
+  if (burnt >= 2 * days.length && burnt * 2 >= walked) return 'burnt';
+  if (walked >= Math.max(3 * days.length, served * 0.25)) return 'walked';
+  if (served < 14 * days.length) return 'quiet';
+  return null;
 }
